@@ -21,6 +21,14 @@ export async function verifyFirebaseIdToken(token, { projectId, jwksUrl = DEFAUL
 
 export function firebaseRestReader({ databaseUrl, fetchImpl = fetch }) {
   if (!databaseUrl) throw new Error('FIREBASE_DATABASE_URL is required');
-  const get = async (path, token) => { if (!token) throw httpError(401, 'CALLER_TOKEN_REQUIRED', 'Caller Firebase token required'); const r = await fetchImpl(`${databaseUrl.replace(/\/$/, '')}/${path}.json`, { headers: { authorization: `Bearer ${token}` } }); if (r.status === 401 || r.status === 403) throw httpError(403, 'FIREBASE_RULES_DENIED', 'Firebase rules denied caller'); if (!r.ok) throw httpError(503, 'FIREBASE_READ_FAILED', 'Firebase read failed'); return r.status === 404 ? null : await r.json(); };
+  const get = async (path, token) => {
+    if (!token) throw httpError(401, 'CALLER_TOKEN_REQUIRED', 'Caller Firebase token required');
+    const url = new URL(`${databaseUrl.replace(/\/$/, '')}/${path}.json`);
+    url.searchParams.set('auth', token);
+    const r = await fetchImpl(url.toString(), { headers: { accept: 'application/json' } });
+    if (r.status === 401 || r.status === 403) throw httpError(403, 'FIREBASE_RULES_DENIED', 'Firebase rules denied caller');
+    if (!r.ok) throw httpError(503, 'FIREBASE_READ_FAILED', 'Firebase read failed');
+    return r.status === 404 ? null : await r.json();
+  };
   return { get };
 }
